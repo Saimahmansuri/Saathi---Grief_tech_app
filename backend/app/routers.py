@@ -10,6 +10,7 @@ from app.db import db
 from app.auth import (hash_password, verify_password, create_token, current_user)
 from app.models import (SignUpIn, SignInIn, CreateConversationIn, TextMessageIn, ConsentIn, ReportIssueIn)
 from app.orchestrator import process_turn, run_tts
+from app.providers import get_speech
 from app.storage import store, signed_url
 
 router = APIRouter(prefix="/api")
@@ -62,6 +63,32 @@ async def app_config(user: dict = Depends(current_user)):
             "consent_policy_version": config.CONSENT_POLICY_VERSION,
             "llm_configured": bool(config.EMERGENT_LLM_KEY),
             "speech_configured": bool(config.SARVAM_API_KEY)}
+
+
+PREVIEW_LINES = {
+    "hi-IN": "नमस्ते, मैं यहाँ आपके साथ हूँ। जब भी आप तैयार हों, हम बात कर सकते हैं।",
+    "gu-IN": "નમસ્તે, હું અહીં તમારી સાથે છું. તમે તૈયાર હો ત્યારે આપણે વાત કરી શકીએ.",
+}
+
+
+@router.get("/voices/{voice_id}/preview")
+async def voice_preview(voice_id: str, language: str = "hi-IN", user: dict = Depends(current_user)):
+    if language not in PREVIEW_LINES:
+        raise HTTPException(400, "Unsupported language")
+    voice = await db.voices.find_one({"id": voice_id, "active": True}, {"_id": 0})
+    if not voice:
+        raise HTTPException(404, "Voice not found")
+    key = f"previews/{voice_id}/{language}.mp3"
+    if not store.exists(key):
+        if not config.SARVAM_API_KEY:
+            raise HTTPException(503, "Voice previews unavailable (speech not configured)")
+        speech = get_speech()
+        try:
+            res = await speech.tts(PREVIEW_LINES[language], language, voice["speaker"])
+        except Exception as e:
+            raise HTTPException(502, f"Preview generation failed: {e}")
+        store.put(key, res.audio)
+    return {"audio_asset_url": signed_url(key), "voice_id": voice_id, "language": language}
 
 
 # ----------------- Conversations -----------------

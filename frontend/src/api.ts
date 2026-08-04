@@ -37,6 +37,8 @@ export const api = {
   me: () => request("/me"),
   appConfig: () => request("/app-config"),
   voices: () => request("/voices"),
+  voicePreview: (voice_id: string, language: string) =>
+    request(`/voices/${voice_id}/preview?language=${encodeURIComponent(language)}`),
   createConversation: (language: string, voice_id: string) =>
     request("/conversations", { method: "POST", body: JSON.stringify({ language, voice_id }) }),
   listConversations: () => request("/conversations"),

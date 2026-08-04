@@ -5,7 +5,8 @@ import {
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { api } from "@/src/api";
+import { useAudioPlayer, setAudioModeAsync } from "expo-audio";
+import { api, mediaUrl } from "@/src/api";
 import { colors, spacing, font, radius, shadow } from "@/src/theme";
 
 type Voice = { id: string; name: string; description: string; gender: string; accent: string };
@@ -22,6 +23,8 @@ export default function Setup() {
   const [voiceId, setVoiceId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [starting, setStarting] = useState(false);
+  const [previewing, setPreviewing] = useState<string | null>(null);
+  const player = useAudioPlayer();
 
   useEffect(() => {
     (async () => {
@@ -33,6 +36,22 @@ export default function Setup() {
       setLoading(false);
     })();
   }, []);
+
+  const preview = async (v: Voice) => {
+    if (previewing) return;
+    setVoiceId(v.id);
+    setPreviewing(v.id);
+    try {
+      const res = await api.voicePreview(v.id, language);
+      const url = mediaUrl(res.audio_asset_url);
+      if (url) {
+        await setAudioModeAsync({ playsInSilentMode: true });
+        player.replace({ uri: url });
+        player.play();
+      }
+    } catch {}
+    setTimeout(() => setPreviewing(null), 1800);
+  };
 
   const start = async () => {
     if (!voiceId) return;
@@ -95,6 +114,18 @@ export default function Setup() {
                   <Text style={styles.voiceName}>{v.name}</Text>
                   <Text style={styles.voiceDesc}>{v.description}</Text>
                 </View>
+                <Pressable
+                  testID={`preview-${v.id}`}
+                  onPress={() => preview(v)}
+                  hitSlop={8}
+                  style={styles.previewBtn}
+                >
+                  {previewing === v.id ? (
+                    <ActivityIndicator size="small" color={colors.accentDark} />
+                  ) : (
+                    <Ionicons name="play-circle-outline" size={26} color={colors.accentDark} />
+                  )}
+                </Pressable>
                 <Ionicons
                   name={active ? "radio-button-on" : "radio-button-off"}
                   size={22}
@@ -153,6 +184,7 @@ const styles = StyleSheet.create({
   voiceAvatar: { width: 46, height: 46, borderRadius: 23, alignItems: "center", justifyContent: "center" },
   voiceName: { fontSize: font.body, fontWeight: "600", color: colors.text },
   voiceDesc: { fontSize: font.small, color: colors.textMuted, marginTop: 2 },
+  previewBtn: { width: 36, height: 36, alignItems: "center", justifyContent: "center", marginRight: spacing.xs },
   note: { fontSize: font.tiny, color: colors.textFaint, marginTop: spacing.lg, lineHeight: 18, textAlign: "center" },
   startBtn: {
     position: "absolute", left: spacing.lg, right: spacing.lg, backgroundColor: colors.accentDark,

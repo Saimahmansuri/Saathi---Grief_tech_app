@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend-only UI testing for Saathi Phase-1 MVP (Expo/RN web preview at 390x844). All 7 review flows verified end-to-end with a fresh signup: sign-up→home, empty state, setup (Hindi/Gujarati + 4 preset voices), conversation creation, text send with staged turn-status, assistant Hindi text bubble rendered, 'Voice unavailable — retry' visible on the assistant bubble (Sarvam key absent, graceful degrade working), conversation persistence across navigation, conv-menu delete removes conversation and returns to Home (metrics confirms Conversations=0), Settings shows metrics-panel (LLM p50 latency, STT/TTS, failure rate, costs), consent-switch toggles, sign-out returns to sign-in screen. Two non-blocking observations: (1) console warning 'shadow* style props are deprecated. Use boxShadow' (RN Web 0.20+ deprecation, cosmetic only), (2) Expo Router keeps prior screens mounted so Playwright sees duplicate testIDs (e.g. two 'new-conversation-button' after navigation) — resolved in tests by using `.last`, not a user-visible bug. No red-screen errors, no page errors, no API failures observed.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "global", "issues": ["React Native Web deprecation warning: 'shadow*' style props are deprecated — use boxShadow. Emitted from /app/frontend/src/theme.ts shadow.soft (used across home/setup/conversation/settings/sign-in). Non-blocking but should be migrated."]}
+    ],
+    "react_native_issues": []
+  },
+  "test_report_links": [],
+  "action_items": [
+    "Optional: migrate shadow.soft in /app/frontend/src/theme.ts from `shadowColor/shadowOffset/shadowOpacity/shadowRadius` to `boxShadow` for RN Web to silence the deprecation warning (cosmetic).",
+    "Optional UX: after deleting a conversation, force a state reset on Home so any Playwright/hydrated stale card DOM is cleared instantly (functionally already works via useFocusEffect + backend; only affects test DOM queries)."
+  ],
+  "critical_code_review_comments": [
+    "All screens correctly use React Native primitives (View/Text/TouchableOpacity/Pressable), StyleSheet.create, and testID attributes on every interactive element per the review spec.",
+    "conversation/[id].tsx uses expo-audio (correct — expo-av is deprecated). Good.",
+    "Frontend correctly reads process.env.EXPO_PUBLIC_BACKEND_URL via src/api.ts (verified indirectly by successful API calls to /api/*).",
+    "Graceful voice fallback implemented as spec'd: when TTS fails, assistant text still renders and a retry-voice-<id> Pressable appears on the assistant bubble."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "not tested (frontend-only pass)", "frontend": "100% (7/7 review flows)"},
+  "seed_data_creation": "Two throwaway JWT accounts created via open signup during testing (tester_1785844988@saathi.app, tester_1785845064@saathi.app, password secret123). Their conversations were deleted through the app during the delete-conversation test.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Preview URL: EXPO_PUBLIC_BACKEND_URL=https://remember-app-19.preview.emergentagent.com. Use mobile viewport 390x844. Sarvam key is intentionally absent — assistant TTS audio will NOT play; the expected UX is: assistant text bubble + a retry-voice-<msg_id> Pressable with label 'Voice unavailable — retry'. Voice IDs are prefixed 'voice-' in the schema, so full testIDs are voice-voice-priya / voice-voice-amit / voice-voice-neha / voice-voice-dev. Expo Router keeps prior screens mounted, so testID queries can resolve to multiple elements after navigation — always use `.last` or scope by visibility.",
+  "rca_of_issue": "N/A — no bugs to root-cause. Voice-unavailable path is the intended fallback (Sarvam key empty in /app/backend/.env)."
+}

@@ -49,6 +49,8 @@ export const api = {
   sendAudio: (id: string, form: FormData) =>
     request(`/conversations/${id}/message-audio`, { method: "POST", body: form }),
   retryVoice: (mid: string) => request(`/messages/${mid}/retry-voice`, { method: "POST" }),
+  bookmark: (mid: string) => request(`/messages/${mid}/bookmark`, { method: "POST" }),
+  listBookmarks: () => request("/bookmarks"),
   saveConsent: (policy_version: string, accepted: boolean) =>
     request("/consents", { method: "POST", body: JSON.stringify({ policy_version, accepted }) }),
   currentConsent: () => request("/consents/current"),

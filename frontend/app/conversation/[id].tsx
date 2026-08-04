@@ -14,12 +14,25 @@ import { colors, spacing, font, radius, shadow } from "@/src/theme";
 
 type Msg = {
   id: string; role: "user" | "assistant"; text?: string; transcript?: string;
-  audio_asset_url?: string | null; tts_failed?: boolean; pending?: boolean;
+  audio_asset_url?: string | null; tts_failed?: boolean; pending?: boolean; bookmarked?: boolean;
 };
 
 const STATUS_LABEL: Record<string, string> = {
   sending: "Sending…", transcribing: "Transcribing your words…",
   thinking: "Reflecting…", generating: "Generating voice…",
+};
+
+const STARTERS: Record<string, string[]> = {
+  "hi-IN": [
+    "मैं आज उन्हें बहुत याद कर रहा/रही हूँ।",
+    "मुझे नहीं पता कहाँ से शुरू करूँ।",
+    "आज मन थोड़ा भारी है।",
+  ],
+  "gu-IN": [
+    "હું આજે તેમને ખૂબ યાદ કરું છું.",
+    "મને ખબર નથી ક્યાંથી શરૂ કરું.",
+    "આજે મન થોડું ભારે છે.",
+  ],
 };
 
 export default function Conversation() {
@@ -30,6 +43,7 @@ export default function Conversation() {
 
   const [messages, setMessages] = useState<Msg[]>([]);
   const [title, setTitle] = useState("Conversation");
+  const [language, setLanguage] = useState("hi-IN");
   const [input, setInput] = useState("");
   const [status, setStatus] = useState<string>("idle");
   const [loading, setLoading] = useState(true);
@@ -46,6 +60,7 @@ export default function Conversation() {
     try {
       const res = await api.getConversation(id);
       setTitle(res.conversation.title);
+      setLanguage(res.conversation.language || "hi-IN");
       setMessages(res.messages);
       scrollToEnd();
     } catch {}
@@ -100,10 +115,10 @@ export default function Conversation() {
     if (res.audio_asset_url) setTimeout(() => playAudio({ id: res.message_id, role: "assistant", audio_asset_url: res.audio_asset_url }), 300);
   };
 
-  const sendText = async () => {
-    const text = input.trim();
+  const sendText = async (override?: string) => {
+    const text = (typeof override === "string" ? override : input).trim();
     if (!text || busy) return;
-    setInput("");
+    if (typeof override !== "string") setInput("");
     const uid = appendPending(text, false);
     const timer = runStages(false);
     try {
@@ -118,6 +133,13 @@ export default function Conversation() {
     }
     clearInterval(timer);
     setStatus("idle");
+  };
+
+  const toggleBookmark = async (msg: Msg) => {
+    setMessages((m) => m.map((x) => (x.id === msg.id ? { ...x, bookmarked: !x.bookmarked } : x)));
+    try { await api.bookmark(msg.id); } catch {
+      setMessages((m) => m.map((x) => (x.id === msg.id ? { ...x, bookmarked: msg.bookmarked } : x)));
+    }
   };
 
   const toggleRecord = async () => {
@@ -184,18 +206,38 @@ export default function Conversation() {
           <Text style={[styles.bubbleText, isUser && { color: colors.text }]}>
             {isUser ? item.transcript : item.text}
           </Text>
-          {!isUser && item.audio_asset_url && (
-            <Pressable
-              testID={`play-audio-${item.id}`}
-              onPress={() => playAudio(item)}
-              style={styles.playBtn}
-            >
-              <Ionicons
-                name={playingId === item.id ? "volume-high" : "play-circle"}
-                size={18} color={colors.accentDark}
-              />
-              <Text style={styles.playText}>Play voice</Text>
-            </Pressable>
+          {!isUser && (item.audio_asset_url || item.text) && (
+            <View style={styles.bubbleFooter}>
+              {item.audio_asset_url && (
+                <Pressable
+                  testID={`play-audio-${item.id}`}
+                  onPress={() => playAudio(item)}
+                  style={styles.footerAction}
+                >
+                  <Ionicons
+                    name={playingId === item.id ? "volume-high" : "play-circle"}
+                    size={18} color={colors.accentDark}
+                  />
+                  <Text style={styles.playText}>Play voice</Text>
+                </Pressable>
+              )}
+              {!item.pending && (
+                <Pressable
+                  testID={`bookmark-${item.id}`}
+                  onPress={() => toggleBookmark(item)}
+                  style={styles.footerAction}
+                  hitSlop={8}
+                >
+                  <Ionicons
+                    name={item.bookmarked ? "bookmark" : "bookmark-outline"}
+                    size={16} color={item.bookmarked ? colors.accentDark : colors.textFaint}
+                  />
+                  <Text style={[styles.playText, !item.bookmarked && { color: colors.textFaint }]}>
+                    {item.bookmarked ? "Saved" : "Save"}
+                  </Text>
+                </Pressable>
+              )}
+            </View>
           )}
           {!isUser && item.tts_failed && (
             <Pressable testID={`retry-voice-${item.id}`} onPress={() => retryVoice(item)} style={styles.retryBtn}>
@@ -249,6 +291,18 @@ export default function Conversation() {
             <View style={styles.hint} testID="conv-empty">
               <Ionicons name="chatbubble-ellipses-outline" size={30} color={colors.accent} />
               <Text style={styles.hintText}>Share a memory or a feeling. Speak or type — you'll be gently heard.</Text>
+              <View style={styles.starters}>
+                {(STARTERS[language] || STARTERS["hi-IN"]).map((s, i) => (
+                  <Pressable
+                    key={i}
+                    testID={`starter-${i}`}
+                    onPress={() => sendText(s)}
+                    style={({ pressed }) => [styles.starterChip, pressed && { opacity: 0.7 }]}
+                  >
+                    <Text style={styles.starterText}>{s}</Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
           }
         />
@@ -322,7 +376,15 @@ const styles = StyleSheet.create({
   assistantBubble: { backgroundColor: colors.assistantBubble, borderTopLeftRadius: radius.sm, borderWidth: 1, borderColor: colors.border },
   bubbleText: { fontSize: font.body, color: colors.text, lineHeight: 23 },
   playBtn: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.sm },
+  bubbleFooter: { flexDirection: "row", alignItems: "center", gap: spacing.md, marginTop: spacing.sm },
+  footerAction: { flexDirection: "row", alignItems: "center", gap: 5 },
   playText: { fontSize: font.small, color: colors.accentDark, fontWeight: "600" },
+  starters: { marginTop: spacing.lg, width: "100%", gap: spacing.sm },
+  starterChip: {
+    backgroundColor: colors.surface, borderRadius: radius.lg, paddingVertical: spacing.md,
+    paddingHorizontal: spacing.md, borderWidth: 1, borderColor: colors.border,
+  },
+  starterText: { fontSize: font.body, color: colors.text, lineHeight: 22 },
   retryBtn: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: spacing.sm },
   retryText: { fontSize: font.small, color: colors.danger, fontWeight: "500" },
   hint: { alignItems: "center", marginTop: spacing.xxl, paddingHorizontal: spacing.xl, gap: spacing.sm },

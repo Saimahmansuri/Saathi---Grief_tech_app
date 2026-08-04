@@ -188,6 +188,38 @@ async def retry_voice(mid: str, user: dict = Depends(current_user)):
 
 
 # ----------------- Consent & safety -----------------
+@router.post("/messages/{mid}/bookmark")
+async def toggle_bookmark(mid: str, user: dict = Depends(current_user)):
+    msg = await db.messages.find_one({"id": mid, "user_id": user["id"], "role": "assistant"}, {"_id": 0})
+    if not msg:
+        raise HTTPException(404, "Message not found")
+    saved = not bool(msg.get("bookmarked"))
+    await db.messages.update_one({"id": mid}, {"$set": {"bookmarked": saved,
+                                 "bookmarked_at": _now() if saved else None}})
+    return {"message_id": mid, "bookmarked": saved}
+
+
+@router.get("/bookmarks")
+async def list_bookmarks(user: dict = Depends(current_user)):
+    msgs = await db.messages.find(
+        {"user_id": user["id"], "role": "assistant", "bookmarked": True}, {"_id": 0}
+    ).sort("bookmarked_at", -1).to_list(200)
+    conv_ids = list({m["conversation_id"] for m in msgs})
+    convs = {c["id"]: c async for c in db.conversations.find({"id": {"$in": conv_ids}}, {"_id": 0})}
+    out = []
+    for m in msgs:
+        conv = convs.get(m["conversation_id"], {})
+        if conv.get("status") == "deleted":
+            continue
+        out.append({
+            "message_id": m["id"], "text": m.get("text"), "language": m.get("language"),
+            "conversation_id": m["conversation_id"], "conversation_title": conv.get("title"),
+            "bookmarked_at": m.get("bookmarked_at"),
+            "audio_asset_url": signed_url(m["audio_key"]) if m.get("audio_key") else None,
+        })
+    return {"bookmarks": out}
+
+
 @router.post("/consents")
 async def create_consent(data: ConsentIn, user: dict = Depends(current_user)):
     doc = {"id": str(uuid.uuid4()), "user_id": user["id"], "policy_version": data.policy_version,

@@ -27,8 +27,7 @@ Built on the supported stack while preserving PRD architecture:
 - Consent, deletion, and internal metrics
 - Swappable provider abstractions; provider_calls logging with latency + estimated cost
 
-## Implemented (2026-06 — v1)
-- Backend: JWT auth, 4 seeded preset voices, conversations CRUD, text + audio turn endpoints,
+## Implemented (2026-06 — v1)- Backend: JWT auth, 4 seeded preset voices, conversations CRUD, text + audio turn endpoints,
   retry-voice, consent flow, delete-all-data, signed media route, internal metrics
   (p50/p95 latency, failure/retry rate, cost/conversation). provider_calls logged per STT/LLM/TTS.
 - Providers: ClaudeProvider (Emergent), SarvamProvider (STT/TTS). Graceful degradation when
@@ -37,6 +36,13 @@ Built on the supported stack while preserving PRD architecture:
   voices), conversation (staged status, transcript thread, audio playback, retry-voice), settings
   (consent toggle, metrics panel, delete data, sign out). Calm memorial sand/sage theme.
 - Tests: 13 pytest passing. Full frontend flow verified by testing agent.
+
+## Added (2026-06 — v2)
+- Voice enabled: Sarvam key set; STT + TTS live for Hindi & Gujarati (verified).
+- Voice previews on setup screen (GET /voices/{id}/preview, cached per voice+language).
+- Gentle Prompts: localized starter chips on empty conversation (hi-IN/gu-IN) that send on tap.
+- Save A Moment: bookmark assistant replies (POST /messages/{id}/bookmark, GET /bookmarks) +
+  a Saved Moments screen (app/saved.tsx) reachable from the Home header.
 
 ## Known / pending
 - SARVAM_API_KEY is empty → voice (STT/TTS) not active yet. Add it in backend/.env to enable.

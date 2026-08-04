@@ -63,14 +63,24 @@ export default function Home() {
           <Text style={styles.greeting}>Welcome</Text>
           <Text style={styles.email} numberOfLines={1}>{user?.email}</Text>
         </View>
-        <Pressable
-          testID="settings-button"
-          onPress={() => router.push("/settings")}
-          style={styles.iconBtn}
-          hitSlop={10}
-        >
-          <Ionicons name="settings-outline" size={22} color={colors.text} />
-        </Pressable>
+        <View style={styles.headerActions}>
+          <Pressable
+            testID="saved-button"
+            onPress={() => router.push("/saved")}
+            style={styles.iconBtn}
+            hitSlop={10}
+          >
+            <Ionicons name="bookmark-outline" size={20} color={colors.text} />
+          </Pressable>
+          <Pressable
+            testID="settings-button"
+            onPress={() => router.push("/settings")}
+            style={styles.iconBtn}
+            hitSlop={10}
+          >
+            <Ionicons name="settings-outline" size={22} color={colors.text} />
+          </Pressable>
+        </View>
       </View>
 
       <Text style={styles.sectionTitle}>Your conversations</Text>
@@ -117,6 +127,7 @@ export default function Home() {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: spacing.lg },
   header: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  headerActions: { flexDirection: "row", gap: spacing.sm },
   greeting: { fontSize: font.small, color: colors.textMuted },
   email: { fontSize: font.heading, color: colors.text, fontWeight: "600", maxWidth: 260 },
   iconBtn: {
